@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Linear Regression Lab</title>
+<meta name="claude:search" content="An interactive linear regression lab. Watch gradient descent fit a line to points step by step, change the learning rate and iterations, click to add your own data points, and see the cost curve. Also known as a gradient descent visualiser or ML playground.">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--fg:#1c2033;--mu:#6b7287;--bd:#e1e4ee;--ac:#4f46e5;--ac2:#e11d48;--ok:#059669;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#181c30;--fg:#e8eaf6;--mu:#9aa1bd;--bd:#2a3050;--ac:#818cf8;--ac2:#fb7185;--ok:#34d399;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--card:#181c30;--fg:#e8eaf6;--mu:#9aa1bd;--bd:#2a3050;--ac:#818cf8;--ac2:#fb7185;--ok:#34d399;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1050px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:1.5rem;margin:0}.sub{color:var(--mu);margin:2px 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px 18px}
+label{display:block;font-size:.8rem;color:var(--mu)}label b{color:var(--fg);float:right}
+input[type=range]{width:100%;accent-color:var(--ac)}
+select,input[type=number]{width:100%;padding:6px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)}
+button{padding:8px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer;font:inherit}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+canvas{width:100%;height:300px;display:block}canvas.big{height:380px;cursor:crosshair}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi div{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
+.kpi small{color:var(--mu);display:block;font-size:.75rem}.kpi strong{font-size:1.15rem}
+h3{margin:0 0 6px;font-size:1rem}.hint{color:var(--mu);font-size:.82rem;margin:4px 0 0}
+.tblw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 10px;text-align:right;border-bottom:1px solid var(--bd)}th{color:var(--mu);font-weight:600}
+.chip{display:inline-block;margin:3px 6px 3px 0;padding:3px 10px;border:1px solid var(--bd);border-radius:99px;font-size:.82rem}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>📈 Linear Regression Lab</h1>
+<p class="sub">Watch gradient descent teach a line to fit your data, one step at a time.</p>
+
+<div class="card">
+ <div class="ctl">
+  <div><label>Dataset</label><select id="preset"></select></div>
+  <div><label>Model</label><select id="mode"><option value="m">y = mx  (slope only, like your notebook)</option><option value="mc">y = mx + c  (slope + intercept)</option></select></div>
+  <div><label>Learning rate α <b id="lrv"></b></label><input id="lr" type="range" min="-4" max="-0.2" step="0.05" value="-2"></div>
+  <div><label>Iterations <b id="itv"></b></label><input id="it" type="range" min="1" max="500" value="100"></div>
+  <div><label>Starting slope <b id="m0v"></b></label><input id="m0" type="range" min="-5" max="8" step="0.1" value="3"></div>
+  <div><label>Replay step <b id="kv"></b></label><input id="k" type="range" min="0" max="100" value="100"></div>
+ </div>
+ <div class="row"><button class="p" id="play">▶ Play training</button><button id="rst">↺ Back to start</button><button id="undo">Undo point</button><button id="clr">Clear points</button><button id="th">🌓 Theme</button></div>
+</div>
+
+<div class="tabs"><button id="t1" class="on">🎮 Playground</button><button id="t2">📊 Dashboard</button></div>
+
+<section id="s1">
+ <div class="card"><h3>Click the chart to add your own data points</h3>
+  <canvas id="c1" class="big"></canvas>
+  <p class="hint">Solid line = model at the replay step · faint lines = earlier steps · dashed = errors (residuals) that gradient descent tries to shrink.</p>
+  <div class="row"><label style="margin:0">Predict for x =</label><input id="px" type="number" value="10" style="width:90px"><span id="pr"></span></div></div>
+</section>
+
+<section id="s2" class="hide">
+ <div class="kpi" id="kpi"></div>
+ <div class="grid">
+  <div class="card"><h3>Fit at this step</h3><canvas id="c2"></canvas></div>
+  <div class="card"><h3>Cost vs iteration</h3><canvas id="c3"></canvas><p class="hint">Should fall and flatten. If it rises, the learning rate is too big.</p></div>
+  <div class="card"><h3>Cost vs slope (the valley)</h3><canvas id="c4"></canvas><p class="hint">Dots show the slope walking downhill to the bottom.</p></div>
+  <div class="card"><h3>Training log</h3><div class="tblw"><table id="tb"></table></div></div>
+ </div>
+ <div class="card"><h3>Your notebook’s five slopes</h3><div id="chips"></div><p class="hint">Cost of each slope from your original notebook on the current data (intercept = 0). Lower is better.</p></div>
+</section>
+</div>
+<script>
+const $=id=>document.getElementById(id),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const P={"Your data: y = 2x":[[1,2],[2,4],[3,6],[4,8]],"y = 3x + 1 (noisy)":[[0.5,2.4],[1,4.3],[1.5,5.2],[2,6.8],[2.5,8.3],[3,9.9],[3.5,11.2],[4,12.8],[4.5,14.1]],"Downhill: y = −x + 6":[[1,5],[2,4.2],[3,3],[4,2.1],[5,0.9]],"Messy scatter":[[1,3],[1.5,1.5],[2,4.5],[3,3.2],[3.5,6],[4,4.2],[5,7],[5.5,5.5]]};
+const S={pts:P["Your data: y = 2x"].map(p=>p.slice()),mode:"m",lr:.01,iters:100,m0:3,h:[],k:100,timer:null};
+const fmt=n=>Math.abs(n)>=1e4?n.toExponential(0):+(+n).toFixed(2),f4=n=>isFinite(n)?(+n).toFixed(4):"∞";
+function best(){const n=S.pts.length;if(!n)return{m:0,c:0};let sx=0,sy=0,sxy=0,sxx=0;for(const[x,y]of S.pts){sx+=x;sy+=y;sxy+=x*y;sxx+=x*x}
+ if(S.mode=="m")return{m:sxx?sxy/sxx:0,c:0};const d=n*sxx-sx*sx;if(!d)return{m:0,c:sy/n};const m=(n*sxy-sx*sy)/d;return{m,c:(sy-m*sx)/n}}
+function J(m,c){let e=0;for(const[x,y]of S.pts)e+=(m*x+c-y)**2;return S.pts.length?e/(2*S.pts.length):0}
+function train(){const n=S.pts.length;let m=S.m0,c=0;const h=[];if(!n){S.h=[];return}
+ for(let i=0;i<=S.iters;i++){let gm=0,gc=0;for(const[x,y]of S.pts){const r=m*x+c-y;gm+=r*x;gc+=r}
+  h.push({m,c,cost:J(m,c)});m-=S.lr*gm/n;if(S.mode=="mc")c-=S.lr*gc/n;if(!isFinite(m)||Math.abs(m)>1e8){S.div=true;break}}
+ S.div=h.length<S.iters+1;S.h=h;S.k=Math.min(S.k,h.length-1)}
+function axes(cv,b){const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext("2d");g.scale(d,d);
+ const L=44,R=12,T=10,B=26,X=x=>L+(x-b.x0)/(b.x1-b.x0)*(w-L-R),Y=y=>h-B-(y-b.y0)/(b.y1-b.y0)*(h-T-B);
+ g.font="11px system-ui";g.lineWidth=1;g.strokeStyle=css("--bd");g.fillStyle=css("--mu");
+ for(let i=0;i<=5;i++){const xv=b.x0+(b.x1-b.x0)*i/5,yv=b.y0+(b.y1-b.y0)*i/5;g.beginPath();g.moveTo(X(xv),T);g.lineTo(X(xv),h-B);g.moveTo(L,Y(yv));g.lineTo(w-R,Y(yv));g.stroke();
+  g.textAlign="center";g.fillText(fmt(xv),X(xv),h-9);g.textAlign="right";g.fillText(fmt(yv),L-5,Y(yv)+4)}
+ cv._inv=(px,py)=>[b.x0+(px-L)/(w-L-R)*(b.x1-b.x0),b.y0+(h-B-py)/(h-T-B)*(b.y1-b.y0)];return{g,X,Y}}
+function bounds(){let mx=5,my=5,mn=0;for(const[x,y]of S.pts){mx=Math.max(mx,x+1);my=Math.max(my,y*1.15+1);mn=Math.min(mn,y-1)}return{x0:0,x1:Math.ceil(mx),y0:Math.floor(mn),y1:Math.ceil(my)}}
+function line(g,X,Y,b,m,c,col,w,a){g.globalAlpha=a;g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(X(b.x0),Y(m*b.x0+c));g.lineTo(X(b.x1),Y(m*b.x1+c));g.stroke();g.globalAlpha=1}
+function drawFit(cv){if(!cv.clientWidth)return;const b=bounds(),{g,X,Y}=axes(cv,b),H=S.h;
+ if(H.length){const st=Math.max(1,Math.floor(S.k/8));g.save();g.beginPath();g.rect(0,0,cv.clientWidth,cv.clientHeight);g.clip();
+  for(let i=0;i<S.k;i+=st)line(g,X,Y,b,H[i].m,H[i].c,css("--ac"),1,.25);
+  const s=H[S.k];g.setLineDash([4,3]);g.strokeStyle=css("--ac2");g.lineWidth=1;for(const[x,y]of S.pts){g.beginPath();g.moveTo(X(x),Y(y));g.lineTo(X(x),Y(s.m*x+s.c));g.stroke()}
+  g.setLineDash([]);line(g,X,Y,b,s.m,s.c,css("--ac"),3,1);g.restore()}
+ g.fillStyle=css("--fg");for(const[x,y]of S.pts){g.beginPath();g.arc(X(x),Y(y),5,0,7);g.fill()}}
+function drawCost(cv){if(!cv.clientWidth)return;const H=S.h,n=Math.max(H.length-1,1),mc=Math.max(...H.map(r=>r.cost),1e-9);
+ const{g,X,Y}=axes(cv,{x0:0,x1:n,y0:0,y1:isFinite(mc)?mc:1});if(!H.length)return;g.strokeStyle=css("--ac");g.lineWidth=2;g.beginPath();H.forEach((r,i)=>i?g.lineTo(X(i),Y(r.cost)):g.moveTo(X(i),Y(r.cost)));g.stroke();
+ g.fillStyle=css("--ac2");g.beginPath();g.arc(X(S.k),Y(H[S.k].cost),5,0,7);g.fill()}
+function drawValley(cv){if(!cv.clientWidth||!S.h.length)return;const H=S.h,bs=best(),c=H[S.k].c,ms=H.map(r=>r.m).concat([bs.m]);
+ let a=Math.min(...ms)-1,z=Math.max(...ms)+1;const top=Math.max(J(a,c),J(z,c),1e-6);
+ const{g,X,Y}=axes(cv,{x0:a,x1:z,y0:0,y1:top});g.strokeStyle=css("--mu");g.lineWidth=2;g.beginPath();for(let i=0;i<=120;i++){const m=a+(z-a)*i/120;i?g.lineTo(X(m),Y(J(m,c))):g.moveTo(X(m),Y(J(m,c)))}g.stroke();
+ g.fillStyle=css("--ac");const st=Math.max(1,Math.floor(S.k/25));for(let i=0;i<=S.k;i+=st){g.globalAlpha=.5;g.beginPath();g.arc(X(H[i].m),Y(J(H[i].m,c)),3,0,7);g.fill()}
+ g.globalAlpha=1;g.fillStyle=css("--ac2");g.beginPath();g.arc(X(H[S.k].m),Y(J(H[S.k].m,c)),6,0,7);g.fill();g.fillStyle=css("--ok");g.beginPath();g.arc(X(bs.m),Y(J(bs.m,c)),4,0,7);g.fill()}
+function info(){const H=S.h,n=S.pts.length;if(!H.length){$("kpi").innerHTML="<div><small>Add some points first</small></div>";$("tb").innerHTML="";return}
+ const s=H[S.k],bs=best(),my=S.pts.reduce((t,p)=>t+p[1],0)/n;let sr=0,st=0;for(const[x,y]of S.pts){sr+=(s.m*x+s.c-y)**2;st+=(y-my)**2}
+ const r2=st?1-sr/st:NaN,eq=`y = ${fmt(s.m)}x`+(S.mode=="mc"?` ${s.c<0?"−":"+"} ${fmt(Math.abs(s.c))}`:""),done=Math.abs(s.m-bs.m)<.01&&(S.mode=="m"||Math.abs(s.c-bs.c)<.05);
+ const status=S.div?"💥 Diverged – lower α":done?"✅ Converged":"⏳ Still learning";
+ $("kpi").innerHTML=[["Equation",eq],["Cost J",isFinite(s.cost)?s.cost.toPrecision(4):"∞"],["R² score",isFinite(r2)?r2.toFixed(4):"–"],["Best possible",`m=${fmt(bs.m)}`+(S.mode=="mc"?`, c=${fmt(bs.c)}`:"")],["Step",`${S.k} / ${H.length-1}`],["Status",status]].map(([a,b])=>`<div><small>${a}</small><strong>${b}</strong></div>`).join("");
+ const idx=[...new Set([0,1,2,3,4,5,S.k,H.length-1])].filter(i=>i<H.length).sort((a,b)=>a-b);
+ $("tb").innerHTML="<tr><th>iter</th><th>slope m</th><th>intercept c</th><th>cost</th></tr>"+idx.map(i=>`<tr${i==S.k?' style="font-weight:700;color:var(--ac)"':""}><td>${i}</td><td>${f4(H[i].m)}</td><td>${f4(H[i].c)}</td><td>${f4(H[i].cost)}</td></tr>`).join("");
+ $("pr").textContent=`→ ŷ = ${fmt(s.m*(+$("px").value||0)+s.c)}`;
+ $("chips").innerHTML=[2.76198037,2.54662207,2.35176758,2.17546477,2.01594736].map(m=>`<span class="chip">slope ${m.toFixed(3)} → cost ${J(m,0).toFixed(4)}</span>`).join("")}
+function draw(){$("lrv").textContent=fmt(S.lr);$("itv").textContent=S.iters;$("m0v").textContent=S.m0;$("kv").textContent=S.k;
+ drawFit($("c1"));drawFit($("c2"));drawCost($("c3"));drawValley($("c4"));info()}
+function retrain(){train();$("k").max=Math.max(S.h.length-1,0);$("k").value=S.k;draw()}
+function stop(){clearInterval(S.timer);S.timer=null;$("play").textContent="▶ Play training"}
+$("preset").innerHTML=Object.keys(P).map(k=>`<option>${k}</option>`).join("");
+$("preset").onchange=e=>{S.pts=P[e.target.value].map(p=>p.slice());if(e.target.value.includes("+")||e.target.value.includes("−")||e.target.value=="Messy scatter"){S.mode="mc";$("mode").value="mc";S.m0=0;$("m0").value=0;S.lr=.05;$("lr").value=Math.log10(.05);S.iters=300;$("it").value=300}stop();S.k=S.iters;retrain()};
+$("mode").onchange=e=>{S.mode=e.target.value;stop();S.k=S.iters;retrain()};
+$("lr").oninput=e=>{S.lr=10**e.target.value;S.k=S.iters;retrain()};
+$("it").oninput=e=>{S.iters=+e.target.value;S.k=S.iters;stop();retrain()};
+$("m0").oninput=e=>{S.m0=+e.target.value;S.k=S.iters;retrain()};
+$("k").oninput=e=>{stop();S.k=+e.target.value;draw()};
+$("rst").onclick=()=>{stop();S.k=0;$("k").value=0;draw()};
+$("play").onclick=()=>{if(S.timer)return stop();if(S.k>=S.h.length-1)S.k=0;$("play").textContent="⏸ Pause";const st=Math.max(1,Math.floor(S.h.length/150));
+ S.timer=setInterval(()=>{S.k=Math.min(S.k+st,S.h.length-1);$("k").value=S.k;draw();if(S.k>=S.h.length-1)stop()},30)};
+$("undo").onclick=()=>{S.pts.pop();stop();retrain()};
+$("clr").onclick=()=>{S.pts=[];stop();retrain()};
+$("px").oninput=()=>S.h.length&&info();
+$("c1").onclick=e=>{const r=e.target.getBoundingClientRect(),[x,y]=e.target._inv(e.clientX-r.left,e.clientY-r.top);S.pts.push([Math.max(0,+x.toFixed(2)),+y.toFixed(2)]);stop();S.k=S.iters;retrain()};
+function tab(n){$("s1").classList.toggle("hide",n!=1);$("s2").classList.toggle("hide",n!=2);$("t1").classList.toggle("on",n==1);$("t2").classList.toggle("on",n==2);draw()}
+$("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);
+$("th").onclick=()=>{const r=document.documentElement,d=getComputedStyle(r).colorScheme=="dark";r.dataset.theme=d?"light":"dark";draw()};
+addEventListener("resize",draw);retrain();
+</script>
+</body>
+</html>
