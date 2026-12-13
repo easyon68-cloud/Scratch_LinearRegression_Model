@@ -93,4 +93,4 @@ linear-regression-from-scratch/
 - [ ] Logistic regression from scratch
 
 ## 📄 License
-MIT. Replace `YOUR NAME` in `LICENSE` with your name.
+MIT. Replace `MohammedAsif` in `LICENSE` with your name.
